@@ -67,6 +67,7 @@ bmf:
     enabled: false
 """
 
+
 def helm_result(release: str, chart: pathlib.Path, *args: str) -> subprocess.CompletedProcess[str]:
     command = ["helm", "template", release, str(chart), *args]
     return subprocess.run(command, check=False, capture_output=True, text=True, cwd=INSTALLER_DIR)
@@ -249,9 +250,12 @@ def check_bmf_secret_api_is_independent(netbox_values: pathlib.Path) -> None:
         for configured in (False, True):
             endpoint = "https://fulfillment-internal-api:8001" if configured else ""
             args = (
-                "--values", str(netbox_values),
-                "--set", f"netbox.enabled={str(netbox_enabled).lower()}",
-                "--set-string", f"secretAPI.url={endpoint}",
+                "--values",
+                str(netbox_values),
+                "--set",
+                f"netbox.enabled={str(netbox_enabled).lower()}",
+                "--set-string",
+                f"secretAPI.url={endpoint}",
             )
             if netbox_enabled and not configured:
                 expect_bmf_failure("secretAPI.url is required when netbox.enabled is true", *args)
@@ -482,12 +486,7 @@ def check_bmf_invalid_values(netbox_values: pathlib.Path) -> None:
         "secretAPI.issuerUrl=",
     )
 
-    allowed_http = bmf_render(
-        "--values",
-        str(netbox_values),
-        "--set-string",
-        "netbox.url=http://netbox.example.test",
-    )
+    allowed_http = bmf_render("--values", str(netbox_values), "--set-string", "netbox.url=http://netbox.example.test")
     inventory = embedded_config(allowed_http, "osac-inventory-config", "inventory.yaml")
     assert inventory["options"]["netbox"]["url"] == "http://netbox.example.test"
 
@@ -604,12 +603,18 @@ def preflight_report(docs: list[dict[str, Any]]) -> dict[str, Any]:
 
 def check_nico_inventory() -> None:
     args = (
-        "--values", str(OSAC_DEFAULT_VALUES),
-        "--set", "global.services.bmaas.enabled=true,bmf.nico.enabled=true",
-        "--set", "bmf.nico.url=https://nico.example,bmf.nico.org=osac",
-        "--set", "bmf.nico.credentials.tokenUrl=https://idp.example/token",
-        "--set", "bmf.nico.credentials.clientId=bmf,bmf.nico.credentials.clientSecret=test",
-        "--set-string", "bmf.nico.machinePoolSelector.pool=osac",
+        "--values",
+        str(OSAC_DEFAULT_VALUES),
+        "--set",
+        "global.services.bmaas.enabled=true,bmf.nico.enabled=true",
+        "--set",
+        "bmf.nico.url=https://nico.example,bmf.nico.org=osac",
+        "--set",
+        "bmf.nico.credentials.tokenUrl=https://idp.example/token",
+        "--set",
+        "bmf.nico.credentials.clientId=bmf,bmf.nico.credentials.clientSecret=test",
+        "--set-string",
+        "bmf.nico.machinePoolSelector.pool=osac",
     )
     docs = render("osac", OSAC_CHART, *args)
     secret_name = "osac-inventory-config"
@@ -620,32 +625,39 @@ def check_nico_inventory() -> None:
     assert options["credentials"]["clientSecretFile"] == "/etc/osac/inventory/client-secret"
     assert resource(docs, "Secret", secret_name)["stringData"]["client-secret"] == "test"
     http_config = embedded_config(
-        render("osac", OSAC_CHART, *args, "--set", "bmf.nico.url=http://nico.example"),
-        secret_name,
-        "inventory.yaml",
+        render("osac", OSAC_CHART, *args, "--set", "bmf.nico.url=http://nico.example"), secret_name, "inventory.yaml"
     )
     assert http_config["options"]["nico"]["url"] == "http://nico.example"
     assert_helm_failure(
-        "must start with http:// or https://",
+        "must start with http:// or https://", "osac", OSAC_CHART, *args, "--set", "bmf.nico.url=ftp://nico.example"
+    )
+    assert_helm_failure(
+        "cannot both be true", "osac", OSAC_CHART, *args, "--set", "bmf.testBackend.metal3.enabled=true"
+    )
+    # A bare enable suffices: the mutex guards fail before the other backends' required-field checks.
+    assert_helm_failure(
+        "nico.enabled and metal3.enabled are mutually exclusive",
         "osac",
         OSAC_CHART,
         *args,
         "--set",
-        "bmf.nico.url=ftp://nico.example",
-    )
-    assert_helm_failure("cannot both be true", "osac", OSAC_CHART, *args, "--set", "bmf.testBackend.metal3.enabled=true")
-    # A bare enable suffices: the mutex guards fail before the other backends' required-field checks.
-    assert_helm_failure(
-        "nico.enabled and metal3.enabled are mutually exclusive",
-        "osac", OSAC_CHART, *args, "--set", "bmf.metal3.enabled=true",
+        "bmf.metal3.enabled=true",
     )
     assert_helm_failure(
         "nico.enabled and netbox.enabled are mutually exclusive",
-        "osac", OSAC_CHART, *args, "--set", "bmf.netbox.enabled=true",
+        "osac",
+        OSAC_CHART,
+        *args,
+        "--set",
+        "bmf.netbox.enabled=true",
     )
     assert_helm_failure(
         "nico.enabled and bcm.enabled are mutually exclusive",
-        "osac", OSAC_CHART, *args, "--set", "bmf.bcm.enabled=true",
+        "osac",
+        OSAC_CHART,
+        *args,
+        "--set",
+        "bmf.bcm.enabled=true",
     )
     minimal_args = (
         "--values",
@@ -662,12 +674,7 @@ def check_nico_inventory() -> None:
     # The management config also requires nico.org, so supply it while checking
     # the inventory pool selector, then omit it while supplying the selector.
     assert_helm_failure(
-        "nico.machinePoolSelector is required",
-        "osac",
-        OSAC_CHART,
-        *minimal_args,
-        "--set",
-        "bmf.nico.org=osac",
+        "nico.machinePoolSelector is required", "osac", OSAC_CHART, *minimal_args, "--set", "bmf.nico.org=osac"
     )
     assert_helm_failure(
         "nico.org is required",
@@ -702,9 +709,7 @@ def check_osac_wiring(temp_dir: pathlib.Path) -> None:
     assert "fulfillment-controller-credentials" in str(deployment)
     assert "OSAC_SECRET_API_TOKEN_FILE" not in env
     secret_api_ca = next(
-        volume
-        for volume in deployment["spec"]["template"]["spec"]["volumes"]
-        if volume.get("name") == "secret-api-ca"
+        volume for volume in deployment["spec"]["template"]["spec"]["volumes"] if volume.get("name") == "secret-api-ca"
     )
     assert secret_api_ca["configMap"]["name"] == "ca-bundle"
 
@@ -719,8 +724,7 @@ def check_osac_wiring(temp_dir: pathlib.Path) -> None:
     assert not [
         doc
         for doc in docs
-        if doc.get("kind") == "Job"
-        and doc.get("metadata", {}).get("name") == "osac-pre-install-validate"
+        if doc.get("kind") == "Job" and doc.get("metadata", {}).get("name") == "osac-pre-install-validate"
     ], "the retired pre-install validation Job is rendered again"
 
     check_ids = {result["id"] for result in preflight_report(docs)["results"]}
