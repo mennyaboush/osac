@@ -21,3 +21,7 @@ const Project = "osac.openshift.io/project"
 
 // OwnerReference is the annotation key for the OSAC resource that owns a dependent resource.
 const OwnerReference = "osac.openshift.io/owner-reference"
+
+// ClusterAPIID is the annotation key for the owning Fulfillment Cluster on
+// private CaaS worker creates.
+const ClusterAPIID = "osac.openshift.io/cluster-api-id"

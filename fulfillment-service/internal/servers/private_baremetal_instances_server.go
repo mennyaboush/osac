@@ -35,6 +35,7 @@ import (
 	"github.com/osac-project/osac/fulfillment-service/internal/auth"
 	"github.com/osac-project/osac/fulfillment-service/internal/database"
 	"github.com/osac-project/osac/fulfillment-service/internal/database/dao"
+	"github.com/osac-project/osac/fulfillment-service/internal/kubernetes/annotations"
 	"github.com/osac-project/osac/fulfillment-service/internal/utils"
 	"github.com/osac-project/osac/fulfillment-service/internal/validation"
 	"github.com/osac-project/osac/fulfillment-service/internal/vault"
@@ -43,10 +44,10 @@ import (
 
 const bareMetalInstanceUserDataMaxBytes = 64 * 1024
 
-const (
-	clusterAPIIDAnnotation = "osac.openshift.io/cluster-api-id"
-	clusterOrderUUIDLabel  = "osac.openshift.io/clusterorder-uuid"
-)
+const clusterOrderUUIDLabel = "osac.openshift.io/clusterorder-uuid"
+
+// clusterAPIIDAnnotation is the shared CaaS worker marker key.
+const clusterAPIIDAnnotation = annotations.ClusterAPIID
 
 func validateBareMetalUserData(userData []byte) error {
 	if len(userData) > bareMetalInstanceUserDataMaxBytes {

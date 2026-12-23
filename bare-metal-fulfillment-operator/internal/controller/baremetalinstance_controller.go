@@ -650,8 +650,9 @@ func (r *BareMetalInstanceReconciler) reconcileManagement(ctx context.Context, b
 		}
 	}
 
-	// Backends with no consumable NIC inventory skip MAC recording.
-	if skipper, ok := r.InventoryClient.(inventory.MACRecordingSkipper); !ok || !skipper.SkipsMACRecording() {
+	// CaaS workers always record MACs (Agent binding matches by MAC); other
+	// instances record unless the backend declares no consumable NIC inventory.
+	if caasWorker(bareMetalInstance) || !skipsMACRecording(r.InventoryClient) {
 		if err := r.reconcileNICMetadata(ctx, bareMetalInstance); err != nil {
 			bareMetalInstance.Status.Phase = v1alpha1.BareMetalInstancePhaseProgressing
 			return ctrl.Result{}, err
@@ -661,6 +662,24 @@ func (r *BareMetalInstanceReconciler) reconcileManagement(ctx context.Context, b
 	bareMetalInstance.Status.Phase = v1alpha1.BareMetalInstancePhaseReady
 	log.Info("BareMetalInstance reconcile completed; status changes pending persistence", "bareMetalInstance", bareMetalInstance.Name)
 	return ctrl.Result{}, nil
+}
+
+// CaaSWorkerAnnotation marks a BareMetalInstance created by the CaaS worker
+// controller; fulfillment projects it from the private object.
+const CaaSWorkerAnnotation = shared.OsacPrefix + "/cluster-api-id"
+
+// caasWorker reports whether the CaaS worker controller created the instance;
+// worker instances bind Agents by recorded MAC.
+func caasWorker(bmi *v1alpha1.BareMetalInstance) bool {
+	_, ok := bmi.Annotations[CaaSWorkerAnnotation]
+	return ok
+}
+
+// skipsMACRecording reports whether the backend declares no OSAC-consumable
+// NIC inventory.
+func skipsMACRecording(c inventory.Client) bool {
+	skipper, ok := c.(inventory.MACRecordingSkipper)
+	return ok && skipper.SkipsMACRecording()
 }
 
 func (r *BareMetalInstanceReconciler) reconcileNICMetadata(ctx context.Context, bmi *v1alpha1.BareMetalInstance) error {

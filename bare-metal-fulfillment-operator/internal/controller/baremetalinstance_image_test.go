@@ -336,5 +336,20 @@ var _ = Describe("BareMetalInstance image compatibility", func() {
 			Expect(mockInvClient.getHostNICsCalled).To(Equal(1))
 			Expect(bareMetalInstance.Status.Hardware).NotTo(BeNil())
 		})
+
+		It("records MACs for a CaaS worker even on a skipping backend", func() {
+			bareMetalInstance.Annotations = map[string]string{CaaSWorkerAnnotation: "cluster-123"}
+			mockInvClient.skipsMACRecording = true
+			reconciler.NetworkingEnabled = false
+			mockInvClient.getHostNICsFunc = func(_ context.Context, _ string) ([]inventory.HostNIC, error) {
+				return []inventory.HostNIC{{MAC: "aa:bb:cc:dd:ee:01"}}, nil
+			}
+
+			_, err := reconciler.reconcileManagement(ctx, bareMetalInstance)
+
+			Expect(err).NotTo(HaveOccurred())
+			Expect(mockInvClient.getHostNICsCalled).To(Equal(1), "worker instances always record for Agent binding")
+			Expect(bareMetalInstance.Status.Hardware).NotTo(BeNil())
+		})
 	})
 })

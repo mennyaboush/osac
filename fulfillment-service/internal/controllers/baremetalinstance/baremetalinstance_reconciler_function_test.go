@@ -434,6 +434,29 @@ var _ = Describe("mutateBMI", func() {
 		Entry("required", privatev1.BareMetalInstanceSecureBootIntention_BARE_METAL_INSTANCE_SECURE_BOOT_INTENTION_REQUIRED, bmfov1alpha1.SecureBootRequired),
 	)
 
+	It("projects the CaaS worker marker onto the CR", func() {
+		t := &task{
+			r: &function{logger: logger, bareMetalInstanceTypesClient: defaultFakeBareMetalInstanceTypesClient()},
+			bareMetalInstance: privatev1.BareMetalInstance_builder{
+				Id: "bmi-worker",
+				Metadata: privatev1.Metadata_builder{
+					Tenant:      "shared",
+					Annotations: map[string]string{"osac.openshift.io/cluster-api-id": "cluster-123"},
+				}.Build(),
+				Spec: privatev1.BareMetalInstanceSpec_builder{
+					Template:     privatev1.BareMetalInstanceTemplateReference_builder{Id: "osac.templates.default"}.Build(),
+					InstanceType: privatev1.BareMetalInstanceTypeReference_builder{Id: "default-type", Tenant: "shared"}.Build(),
+				}.Build(),
+			}.Build(),
+		}
+		obj := bmfov1alpha1.BareMetalInstance{}
+
+		Expect(t.mutateBMI(ctx, &obj)).To(Succeed())
+
+		Expect(obj.Annotations).To(HaveKeyWithValue("osac.openshift.io/cluster-api-id", "cluster-123"),
+			"the worker marker reaches BMF, which records worker NIC MACs for Agent binding")
+	})
+
 	It("does not recalculate stored policy when declarations change", func() {
 		policy := privatev1.BareMetalInstanceSecureBootIntention_BARE_METAL_INSTANCE_SECURE_BOOT_INTENTION_PREFERRED
 		instanceType := privatev1.BareMetalInstanceType_builder{

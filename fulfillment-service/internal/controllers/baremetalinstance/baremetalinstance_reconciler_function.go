@@ -1242,6 +1242,10 @@ func (t *task) mutateBMI(ctx context.Context, object *bmfov1alpha1.BareMetalInst
 		object.Annotations = make(map[string]string)
 	}
 	object.Annotations[annotations.Tenant] = t.bareMetalInstance.GetMetadata().GetTenant()
+	// The CaaS worker marker reaches BMF, which records worker NIC MACs.
+	if clusterID := t.bareMetalInstance.GetMetadata().GetAnnotations()[annotations.ClusterAPIID]; clusterID != "" {
+		object.Annotations[annotations.ClusterAPIID] = clusterID
+	}
 	object.Spec.SecureBoot = bmfov1alpha1.SecureBootUnspecified
 	if t.bareMetalInstance.GetSpec().HasSecureBootPolicy() {
 		secureBoot, err := mapSecureBootPolicy(t.bareMetalInstance.GetSpec().GetSecureBootPolicy())
