@@ -714,8 +714,7 @@ func (r *BareMetalInstanceReconciler) reconcilePower(ctx context.Context, bareMe
 		action = "on"
 	}
 
-	// The durable record must exist before the write: an unpersisted
-	// fire-and-forget command is invisible to restart recovery and release.
+	// Record the request before the write so a timeout remains observable after restart.
 	if err := r.setPendingPower(ctx, bareMetalInstance, targetState); err != nil {
 		log.Info("failed to record pending power request", "nodeID", bareMetalInstance.Spec.ExternalHostID, "error", err.Error())
 		return false, err
@@ -735,8 +734,7 @@ func (r *BareMetalInstanceReconciler) reconcilePower(ctx context.Context, bareMe
 	return true, nil
 }
 
-// PendingPowerAnnotation records an outstanding Machine power request so the
-// release flow (OSAC-8778) can wait until the provider can no longer apply it.
+// PendingPowerAnnotation records an unconfirmed Machine power request for diagnostics.
 const PendingPowerAnnotation = shared.OsacPrefix + "/pending-power"
 
 // updateMetadataPreservingStatus updates the BMI and restores the in-memory
@@ -750,8 +748,8 @@ func (r *BareMetalInstanceReconciler) updateMetadataPreservingStatus(ctx context
 	return nil
 }
 
-// setPendingPower records the outstanding power target so release can wait
-// until the provider can no longer apply the change.
+// setPendingPower records the requested target for diagnostics after an
+// ambiguous provider response. Deletion does not wait on this annotation.
 func (r *BareMetalInstanceReconciler) setPendingPower(ctx context.Context, bmi *v1alpha1.BareMetalInstance, target management.PowerState) error {
 	value := string(target)
 	if bmi.Annotations[PendingPowerAnnotation] == value {
