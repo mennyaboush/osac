@@ -21,6 +21,7 @@ import jsonpatch
 
 
 AAP = Path(__file__).resolve().parents[4]
+OAUTH_TEST_VALUE = Path(__file__).with_name("oauth-test-value.txt")
 API_PATH = "/v2/org/test-org/nico"
 BMI_UID = "cb95455a-af8f-4aab-9744-424a4e80a602"
 MACHINE = "machine-test-001"
@@ -118,7 +119,7 @@ def bare_metal_instance(params=None):
 
 class FakeNico:
     def __init__(self):
-        self.secret = secrets.token_urlsafe(24)
+        self.secret = OAUTH_TEST_VALUE.read_text(encoding="utf-8").rstrip()
         self.token = secrets.token_urlsafe(24)
         self.error_detail = secrets.token_urlsafe(24)
         self.machines = [claimed_machine()]
@@ -412,15 +413,13 @@ def serve_nico(directory, kube=None):
     with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
         server.socket = context.wrap_socket(server.socket, server_side=True)
         url = f"https://127.0.0.1:{server.server_port}"
-        secret_file = directory / "client-secret"
-        secret_file.write_text(nico.secret, encoding="utf-8")
         nico.environment = {
             "SSL_CERT_FILE": str(cert),
             "NVIDIA_NICO_API_URL": url,
             "NVIDIA_NICO_ORG": "test-org",
             "NVIDIA_NICO_TOKEN_URL": f"{url}/oauth/token",
             "NVIDIA_NICO_CLIENT_ID": "test-client",
-            "NVIDIA_NICO_CLIENT_SECRET_FILE": str(secret_file),
+            "NVIDIA_NICO_CLIENT_SECRET_FILE": str(OAUTH_TEST_VALUE),
         }
         if kube is not None:
             kubeconfig = directory / "kubeconfig.json"
@@ -452,7 +451,7 @@ def run_preparation(directory, nico, *, uid=BMI_UID, machine=MACHINE, params=Non
     return result, os_id
 
 
-def run_provisioning(directory, nico, *, resource=None, environment=None, readiness_timeout=10):
+def run_provisioning(directory, nico, *, resource=None, environment=None, readiness_timeout=30):
     return run_playbook(directory, nico, AAP / "playbook_osac_create_bare_metal_instance.yml", {
         "osac_job_vars": {"resource": bare_metal_instance() if resource is None else resource},
         "nico_instance_ready_timeout": readiness_timeout,

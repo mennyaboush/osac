@@ -278,8 +278,7 @@ def test_requires_the_protected_credential_before_contacting_nico(tmp_path, nico
 
 
 def test_encodes_reserved_characters_in_oauth_credentials(tmp_path, nico):
-    nico.secret += "/ +:&="
-    Path(nico.environment["NVIDIA_NICO_CLIENT_SECRET_FILE"]).write_text(nico.secret, encoding="utf-8")
+    assert "/ +:&=" in nico.secret
     result, os_id = run_preparation(tmp_path / "job", nico)
     assert result.returncode == 0, result.stdout
     assert os_id == nico.definitions[0]["id"]
@@ -495,7 +494,7 @@ def test_recovers_after_transient_machine_reads_following_a_lost_response(tmp_pa
     nico.instance_create_outcome = "lost"
     nico.machine_recovery_failures = [503, None]
 
-    result = run_provisioning(tmp_path / "job", nico, readiness_timeout=30)
+    result = run_provisioning(tmp_path / "job", nico)
 
     assert result.returncode == 0, result.stdout
     assert nico.machine_recovery_failures == []
@@ -508,7 +507,7 @@ def test_renews_the_session_during_instance_readiness_polling(tmp_path, provisio
     nico.token_lifetimes = [4]
     nico.instance_statuses = ["Provisioning"] * 3 + ["Ready"]
 
-    result = run_provisioning(tmp_path / "job", nico, readiness_timeout=30)
+    result = run_provisioning(tmp_path / "job", nico)
 
     assert result.returncode == 0, result.stdout
     assert sum(path == "/oauth/token" for _, path, _, _ in nico.calls) == 2
