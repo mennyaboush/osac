@@ -191,7 +191,7 @@ def test_refuses_to_modify_a_conflicting_definition(tmp_path, nico, overrides):
 
 
 def test_reuses_a_provider_owned_definition(tmp_path, nico):
-    provider_owned = definition(expected_payload(), tenantId=None)
+    provider_owned = definition(expected_payload(), tenantId=None, infrastructureProviderId="provider")
     nico.definitions = [provider_owned]
 
     result, os_id = run_preparation(tmp_path / "job", nico)
@@ -218,7 +218,7 @@ def test_reuses_a_definition_when_the_name_has_multiple_matches(tmp_path, nico):
     result, os_id = run_preparation(tmp_path / "job", nico)
 
     assert result.returncode == 0, result.stdout
-    assert os_id in [item["id"] for item in nico.definitions]
+    assert os_id == nico.definitions[0]["id"]
     assert nico.writes == []
 
 
@@ -418,7 +418,7 @@ def test_recovers_after_transient_machine_reads_following_a_lost_response(tmp_pa
     nico.instance_create_outcome = "lost"
     nico.machine_recovery_failures = [503, None]
 
-    result = run_provisioning(tmp_path / "job", nico)
+    result = run_provisioning(tmp_path / "job", nico, readiness_timeout=30)
 
     assert result.returncode == 0, result.stdout
     assert nico.machine_recovery_failures == []
@@ -500,6 +500,7 @@ def test_retries_only_after_nico_explicitly_rejects_create(tmp_path, provisionin
 
     assert rejected.returncode != 0
     assert "NICo rejected the create request" in rejected.stdout
+    assert f"HTTP {status}" in rejected.stdout
     assert nico.error_detail not in rejected.stdout
     assert "osac.openshift.io/nico-create-attempt" not in kube.bmi["metadata"]["annotations"]
     assert not nico.instances
@@ -536,6 +537,7 @@ def test_does_not_retry_after_a_server_error_create_response(tmp_path, provision
     retry = run_provisioning(tmp_path / "retry", nico, readiness_timeout=3)
 
     assert failed.returncode != 0
+    assert f"HTTP {status}" in failed.stdout
     assert retry.returncode != 0
     assert len(instance_posts(nico)) == 1
     assert not nico.instances
